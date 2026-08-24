@@ -1013,24 +1013,15 @@ class HardwareMonitor(QMainWindow):
 
         if cpu_freq is not None:
 
-            if cpu_freq >= 1000:
-
-                self.cpu_frequency.setText(
-                    f"{cpu_freq / 1000:.2f} GHz"
-                )
-
-            else:
-
-                self.cpu_frequency.setText(
-                    f"{cpu_freq:.0f} MHz"
-                )
+            self.cpu_frequency.setText(
+                f"{cpu_freq:.2f} GHz"
+            )
 
         else:
 
             self.cpu_frequency.setText(
                 "N/A"
             )
-
         # ------------------------------------------------------
         # Frequency Min / Max
         # ------------------------------------------------------
@@ -1040,23 +1031,13 @@ class HardwareMonitor(QMainWindow):
             minimum_freq = self.cpu_freq_stats.minimum
             maximum_freq = self.cpu_freq_stats.maximum
 
-            if minimum_freq >= 1000:
-                self.cpu_frequency_min.setText(
-                    f"{minimum_freq / 1000:.2f} GHz"
-                )
-            else:
-                self.cpu_frequency_min.setText(
-                    f"{minimum_freq:.0f} MHz"
-                )
+            self.cpu_frequency_min.setText(
+                f"{minimum_freq:.2f} GHz"
+            )
 
-            if maximum_freq >= 1000:
-                self.cpu_frequency_max.setText(
-                    f"{maximum_freq / 1000:.2f} GHz"
-                )
-            else:
-                self.cpu_frequency_max.setText(
-                    f"{maximum_freq:.0f} MHz"
-                )
+            self.cpu_frequency_max.setText(
+                f"{maximum_freq:.2f} GHz"
+            )
 
         else:
 
@@ -1130,17 +1111,9 @@ class HardwareMonitor(QMainWindow):
 
             mean_freq = self.cpu_freq_stats.average
 
-            if mean_freq >= 1000:
-
-                self.cpu_frequency_mean.setText(
-                    f"{mean_freq / 1000:.2f} GHz"
-                )
-
-            else:
-
-                self.cpu_frequency_mean.setText(
-                    f"{mean_freq:.0f} MHz"
-                )
+            self.cpu_frequency_mean.setText(
+                f"{mean_freq:.2f} GHz"
+            )
 
         else:
 
