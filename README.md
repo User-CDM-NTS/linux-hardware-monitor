@@ -1,10 +1,10 @@
 # Linux Hardware Monitor
 
-A lightweight, cross-vendor hardware monitoring application for Linux, built with Python and Qt.
+A lightweight, cross-vendor hardware monitoring application for Linux, built with Python and PySide6.
 
 Linux Hardware Monitor provides real-time system telemetry for CPU and GPU hardware, including temperatures, utilization, frequency, power, and memory/VRAM information where the hardware and Linux drivers expose those metrics.
 
-The project originally began as a personal Fedora KDE hardware-monitoring tool and has since evolved into a broader Linux application after being tested on both Fedora KDE and Arch Linux.
+The project originally began as a personal Fedora KDE hardware-monitoring tool and has since evolved into a broader Linux application after testing on Fedora KDE and Arch Linux.
 
 ## Features
 
@@ -80,7 +80,7 @@ The application has been developed and tested primarily on:
 * Fedora KDE Linux
 * Arch Linux
 
-The goal is to remain compatible with Linux distributions that provide the required hardware interfaces, Python environment, Qt libraries, and appropriate GPU drivers.
+The goal is to remain compatible with Linux distributions that provide the required hardware interfaces, Python environment, PySide6/Qt libraries, and appropriate GPU drivers.
 
 Distribution-specific behavior may vary depending on the kernel, hardware, drivers, and available system interfaces.
 
@@ -89,7 +89,7 @@ Distribution-specific behavior may vary depending on the kernel, hardware, drive
 Linux Hardware Monitor is primarily developed using:
 
 * Python
-* Qt / PyQt
+* PySide6 / Qt
 * Linux `/sys` hardware interfaces
 * Linux `hwmon`
 * Vendor-specific hardware interfaces where necessary
@@ -101,6 +101,16 @@ The application is designed to use lightweight periodic telemetry collection rat
 
 The current application provides an overview-oriented monitoring interface containing CPU and GPU telemetry and statistical information.
 
+The current interface includes:
+
+* CPU monitoring
+* GPU monitoring
+* Current, minimum, maximum, and mean readings
+* Configurable statistics intervals
+* Runtime information
+* A dark-mode-friendly interface
+* KDE application launching support
+
 Planned interface areas include:
 
 * **Overview** — primary hardware telemetry
@@ -111,9 +121,43 @@ Planned interface areas include:
 
 Some of these areas are planned development features and are not yet part of the current release.
 
+## Recent Changes
+
+Recent development has focused on improving accuracy, usability, and repository organization.
+
+### Application Rename
+
+The project was renamed from **Fedora Hardware Monitor** to **Linux Hardware Monitor** as the project expanded beyond Fedora and was tested on additional Linux distributions.
+
+The application interface and project documentation now use the Linux Hardware Monitor name.
+
+### CPU Frequency Display Fix
+
+CPU frequency display handling was corrected so frequency values are consistently presented in GHz rather than incorrectly switching to MHz for normal CPU operating frequencies.
+
+Current, minimum, maximum, and mean CPU frequency values use the corrected display format.
+
+### Repository Cleanup
+
+The repository was cleaned up to better represent the actual source project.
+
+Changes include:
+
+* Added project documentation
+* Added a `.gitignore`
+* Removed tracked Python bytecode/cache files
+* Updated the repository documentation to reflect Linux rather than Fedora-specific development
+* Updated the GUI source with the corrected CPU frequency display
+
+### Application Launcher
+
+A KDE application launcher has been added during local development so the graphical monitor can be launched from the KDE application menu rather than requiring the user to manually locate and execute the Python GUI file.
+
+Portable installation and distribution packaging are still future development goals.
+
 ## Project Status
 
-Linux Hardware Monitor is an actively developed personal project.
+Linux Hardware Monitor is an actively developed personal software-development project.
 
 The current priority is improving the reliability, portability, documentation, and usability of the existing monitoring functionality before expanding the graphical interface.
 
@@ -123,14 +167,14 @@ The current priority is improving the reliability, portability, documentation, a
 * Additional AMD GPU testing
 * Additional Intel GPU testing
 * Hardware compatibility testing
-* GUI improvements
+* Portable application launching and distribution
 * Copying current telemetry readings
 * Live and historical graphs
 * Thermal visualization
 * Utilization gauges
-* Easier application launching and distribution
+* Additional GUI improvements
 
-Features listed as development priorities should not be considered completed unless they are present in the current release.
+Features listed as development priorities should not be considered completed unless they are present and verified in the current release.
 
 ## Running the Application
 
@@ -143,13 +187,15 @@ git clone https://github.com/User-CDM-NTS/linux-hardware-monitor.git
 cd linux-hardware-monitor
 ```
 
-The project currently contains separate Python components for the hardware-monitoring logic and graphical interface.
-
-Run the graphical application with:
+The graphical application can currently be launched with:
 
 ```bash
 python3 hardware_monitor_gui.py
 ```
+
+The project also includes separate development/hardware-monitoring logic in `hardware_monitor_dev.py`.
+
+A simpler installation and application-launch experience is planned for future development so ordinary users do not need to manually choose or execute Python files.
 
 The exact dependencies required may vary depending on the Linux distribution and installed hardware drivers.
 
@@ -161,10 +207,11 @@ The primary project components include:
 linux-hardware-monitor/
 ├── hardware_monitor_dev.py
 ├── hardware_monitor_gui.py
-└── README.md
+├── README.md
+└── .gitignore
 ```
 
-Generated Python files such as `__pycache__` and `.pyc` files are not part of the intended source distribution.
+Generated Python files such as `__pycache__` directories and `.pyc` files are not part of the intended source distribution and are excluded from Git tracking.
 
 ## Limitations
 
@@ -187,7 +234,7 @@ Linux Hardware Monitor was originally created for personal use while troubleshoo
 
 After the application was tested on another Linux distribution, the project was expanded from a Fedora-specific tool into a broader Linux hardware-monitoring project.
 
-The goal is to provide a simple, lightweight graphical application that brings commonly requested hardware telemetry together in one interface.
+The goal is to provide a simple, lightweight graphical application that brings commonly requested hardware telemetry together in one interface without unnecessarily consuming system resources.
 
 ## Development Philosophy
 
@@ -233,4 +280,4 @@ https://github.com/User-CDM-NTS
 
 ---
 
-Linux Hardware Monitor is a personal software-development project created to explore Linux hardware interfaces, system telemetry, Python application development, and cross-vendor hardware compatibility.
+Linux Hardware Monitor is a personal software-development project created to explore Linux hardware interfaces, system telemetry, Python application development, graphical application development, and cross-vendor hardware compatibility.
