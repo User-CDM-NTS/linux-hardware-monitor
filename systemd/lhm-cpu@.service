@@ -1,0 +1,16 @@
+[Unit]
+Description=Linux Hardware Monitor cpu stream
+PartOf=lhm-cpu.socket
+[Service]
+StandardInput=socket
+StandardOutput=inherit
+StandardError=journal
+IgnoreSIGPIPE=no
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+TimeoutStopSec=3
+ExecStart=/usr/bin/python3 -I -S /usr/local/libexec/lhm-cpu.py

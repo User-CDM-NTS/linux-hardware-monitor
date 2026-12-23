@@ -1,0 +1,11 @@
+[Unit]
+Description=Linux Hardware Monitor cpu readings
+[Socket]
+ListenStream=/run/lhm-cpu.sock
+Accept=yes
+SocketMode=0600
+SocketUser=@UID@
+MaxConnections=3
+RemoveOnStop=yes
+[Install]
+WantedBy=sockets.target
