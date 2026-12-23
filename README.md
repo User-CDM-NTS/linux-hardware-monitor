@@ -126,7 +126,7 @@ The rolling statistics use elapsed time to discard old samples. Missing readings
 
 ## Compatibility and testing
 
-All eight automated tests passed. The desktop application and advanced readings were tested on Fedora 45 KDE with an AMD Ryzen 9 5900XT and NVIDIA GeForce RTX 3080 10 GB. The release candidate reused the previously installed sensor services. Fresh installation and removal of the portable services still need verification.
+All eight automated tests passed. The desktop application and advanced readings were tested on Fedora 45 KDE with an AMD Ryzen 9 5900XT and NVIDIA GeForce RTX 3080 10 GB. The portable advanced sensor installer was successfully tested through installation, uninstallation, and reinstallation on this system.
 
 AMD and Intel GPU support is partial. Available sensors vary by hardware, driver, kernel, and firmware. The advanced readers currently target one CPU package and one NVIDIA GPU.
 
