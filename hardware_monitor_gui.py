@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import sys
+import os
 import time
 
 from PySide6.QtCore import QTimer, Qt
@@ -18,13 +19,16 @@ from PySide6.QtWidgets import (
 
 import hardware_monitor_dev as hardware_monitor
 
+from sensor_client import Sensor
+
+
 class HardwareMonitor(QMainWindow):
 
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("Fedora Hardware Monitor")
-        self.resize(900, 700)
+        self.setWindowTitle("Linux Hardware Monitor")
+        self.resize(900, 780)
 
         self.start_time = time.monotonic()
 
@@ -36,7 +40,6 @@ class HardwareMonitor(QMainWindow):
         self.gpu_temp_stats = hardware_monitor.Statistics()
         self.gpu_util_stats = hardware_monitor.Statistics()
         self.vram_used_stats = hardware_monitor.Statistics()
-        self.vram_util_stats = hardware_monitor.Statistics()
         self.gpu_power_stats = hardware_monitor.Statistics()
         self.gpu_clock_stats = hardware_monitor.Statistics()
         self.memory_clock_stats = hardware_monitor.Statistics()
@@ -45,17 +48,16 @@ class HardwareMonitor(QMainWindow):
         # NVIDIA GPU
         # ------------------------------------------------------
 
-        hardware_monitor.nvml.nvmlInit()
-
-        self.gpu = (
-            hardware_monitor.nvml
-            .nvmlDeviceGetHandleByIndex(0)
-        )
-
-        self.gpu_vendor = (
-            hardware_monitor
-            .get_gpu_vendor()
-        )
+        self.gpu_vendor = hardware_monitor.get_gpu_vendor()
+        self.gpu = None
+        if self.gpu_vendor == hardware_monitor.GPU_VENDOR_NVIDIA and hardware_monitor.nvml is None:
+            self.gpu_vendor = hardware_monitor.GPU_VENDOR_UNKNOWN
+        if self.gpu_vendor == hardware_monitor.GPU_VENDOR_NVIDIA:
+            try:
+                hardware_monitor.nvml.nvmlInit()
+                self.gpu = hardware_monitor.nvml.nvmlDeviceGetHandleByIndex(0)
+            except (hardware_monitor.nvml.NVMLError, OSError):
+                self.gpu_vendor = hardware_monitor.GPU_VENDOR_UNKNOWN
 
         # ======================================================
         # MAIN WINDOW
@@ -71,7 +73,7 @@ class HardwareMonitor(QMainWindow):
         # TITLE
         # ======================================================
 
-        title = QLabel("FEDORA HARDWARE MONITOR")
+        title = QLabel("LINUX HARDWARE MONITOR")
 
         title.setAlignment(Qt.AlignCenter)
 
@@ -261,6 +263,9 @@ class HardwareMonitor(QMainWindow):
         self.cpu_frequency_mean = QLabel("N/A")
 
         self.cpu_power = QLabel("N/A")
+        self.cpu_power.setToolTip("N/A means the package counter or optional sensor service is unavailable.")
+        self.cpu_frequency.setToolTip("Mean reported clock across readable online logical CPUs.")
+        self.power_sensor = Sensor("cpu")
         self.cpu_power_min = QLabel("N/A")
         self.cpu_power_max = QLabel("N/A")
         self.cpu_power_mean = QLabel("N/A")
@@ -296,7 +301,7 @@ class HardwareMonitor(QMainWindow):
         self.add_cpu_row(
             cpu_layout,
             4,
-            "Frequency",
+            "Avg frequency",
             [
                 self.cpu_frequency,
                 self.cpu_frequency_min,
@@ -441,11 +446,6 @@ class HardwareMonitor(QMainWindow):
         self.vram_usage_max = QLabel("N/A")
         self.vram_usage_mean = QLabel("N/A")
 
-        self.vram_utilization = QLabel("N/A")
-        self.vram_utilization_min = QLabel("N/A")
-        self.vram_utilization_max = QLabel("N/A")
-        self.vram_utilization_mean = QLabel("N/A")
-
         self.gpu_power = QLabel("N/A")
         self.gpu_power_min = QLabel("N/A")
         self.gpu_power_max = QLabel("N/A")
@@ -477,9 +477,17 @@ class HardwareMonitor(QMainWindow):
             ],
         )
 
+        self.extra_temps = []
+        self.gpu_stream = Sensor("gpu")
+        if self.gpu_vendor == hardware_monitor.GPU_VENDOR_NVIDIA:
+            for row, name in enumerate(("GPU Hotspot", "VRAM Temperature"), 3):
+                labels = [QLabel("N/A") for _ in range(4)]
+                self.add_cpu_row(gpu_layout, row, name, labels)
+                self.extra_temps.append((hardware_monitor.Statistics(), labels))
+
         self.add_cpu_row(
             gpu_layout,
-            3,
+            5,
             "Utilization",
             [
                 self.gpu_utilization,
@@ -491,7 +499,7 @@ class HardwareMonitor(QMainWindow):
 
         self.add_cpu_row(
             gpu_layout,
-            4,
+            6,
             "VRAM Usage",
             [
                 self.vram_usage,
@@ -503,19 +511,7 @@ class HardwareMonitor(QMainWindow):
 
         self.add_cpu_row(
             gpu_layout,
-            5,
-            "VRAM Utilization",
-            [
-                self.vram_utilization,
-                self.vram_utilization_min,
-                self.vram_utilization_max,
-                self.vram_utilization_mean,
-            ],
-        )
-
-        self.add_cpu_row(
-            gpu_layout,
-            6,
+            7,
             "Power",
             [
                 self.gpu_power,
@@ -527,7 +523,7 @@ class HardwareMonitor(QMainWindow):
 
         self.add_cpu_row(
             gpu_layout,
-            7,
+            8,
             "GPU Clock",
             [
                 self.gpu_clock,
@@ -539,7 +535,7 @@ class HardwareMonitor(QMainWindow):
 
         self.add_cpu_row(
             gpu_layout,
-            8,
+            9,
             "Memory Clock",
             [
                 self.memory_clock,
@@ -589,6 +585,12 @@ class HardwareMonitor(QMainWindow):
     # CHANGE MEAN INTERVAL
     # ==========================================================
 
+    def closeEvent(self, event):
+        self.timer.stop()
+        self.power_sensor.close()
+        self.gpu_stream.close()
+        super().closeEvent(event)
+
     def change_mean_interval(self, text):
 
         intervals = {
@@ -604,6 +606,11 @@ class HardwareMonitor(QMainWindow):
         self.cpu_util_stats.set_window(seconds)
         self.cpu_freq_stats.set_window(seconds)
         self.cpu_power_stats.set_window(seconds)
+        for stats in (self.gpu_temp_stats, self.gpu_util_stats, self.vram_used_stats,
+                      self.gpu_power_stats, self.gpu_clock_stats, self.memory_clock_stats):
+            stats.set_window(seconds)
+        for stats, _ in getattr(self, "extra_temps", []):
+            stats.set_window(seconds)
 
     # ==========================================================
     # ADD CPU ROW
@@ -679,39 +686,8 @@ class HardwareMonitor(QMainWindow):
         # GPU model
         # ------------------------------------------------------
 
-        if self.gpu_vendor == hardware_monitor.GPU_VENDOR_NVIDIA:
-
-            gpu_name = hardware_monitor.get_gpu_name(
-                self.gpu
-            )
-
-            vram_capacity = (
-                hardware_monitor
-                .get_gpu_vram_capacity(self.gpu)
-            )
-
-        elif self.gpu_vendor == hardware_monitor.GPU_VENDOR_AMD:
-
-            gpu_name = hardware_monitor.get_amd_gpu_name()
-
-            vram_capacity = (
-                hardware_monitor
-                .get_amd_vram_capacity()
-            )
-
-        elif self.gpu_vendor == hardware_monitor.GPU_VENDOR_INTEL:
-
-            gpu_name = hardware_monitor.get_intel_gpu_name()
-
-            vram_capacity = (
-                hardware_monitor
-                .get_intel_vram_capacity()
-            )
-
-        else:
-
-            gpu_name = "Unknown GPU"
-            vram_capacity = None
+        gpu_name = hardware_monitor.get_gpu_name(self.gpu)
+        vram_capacity = hardware_monitor.get_gpu_vram_capacity(self.gpu)
 
         if gpu_name is None:
             gpu_name = "Unknown GPU"
@@ -719,7 +695,7 @@ class HardwareMonitor(QMainWindow):
         if vram_capacity is not None:
 
             self.gpu_model.setText(
-                f"{gpu_name} — {vram_capacity:.0f} GB VRAM"
+                f"{gpu_name} — {vram_capacity:.0f} GiB VRAM"
             )
 
         else:
@@ -739,7 +715,7 @@ class HardwareMonitor(QMainWindow):
 
         cpu_util = (
             hardware_monitor
-            .get_cpu_utilization()
+            .get_cpu_utilization_delta()
         )
 
         cpu_freq = (
@@ -747,16 +723,11 @@ class HardwareMonitor(QMainWindow):
             .get_cpu_frequency()
         )
 
-        cpu_power = (
-            hardware_monitor
-            .get_cpu_power()
-        )
-
-        # ------------------------------------------------------
-        # Update CPU statistics
-        # ------------------------------------------------------
-
         sample_timestamp = time.monotonic()
+        cpu_power = hardware_monitor.get_cpu_power()
+        power_fresh = True
+        if cpu_power is None and hardware_monitor.power_status != "Waiting":
+            (cpu_power,), power_fresh = self.power_sensor.poll(sample_timestamp)
 
         self.cpu_temp_stats.add(
             cpu_temp,
@@ -774,7 +745,7 @@ class HardwareMonitor(QMainWindow):
         )
 
         self.cpu_power_stats.add(
-            cpu_power,
+            cpu_power if power_fresh else None,
             sample_timestamp
         )
 
@@ -802,13 +773,6 @@ class HardwareMonitor(QMainWindow):
                     self.gpu
                 )
             )
-
-            if vram_used is not None and vram_total:
-                vram_util = (
-                    vram_used / vram_total
-                ) * 100.0
-            else:
-                vram_util = None
 
             gpu_power = (
                 hardware_monitor
@@ -843,7 +807,6 @@ class HardwareMonitor(QMainWindow):
                 .get_amd_gpu_utilization()
             )
 
-            vram_util = None
 
             vram_used, vram_total = (
                 hardware_monitor
@@ -874,7 +837,6 @@ class HardwareMonitor(QMainWindow):
                 .get_intel_gpu_utilization()
             )
 
-            vram_util = None
 
             vram_used = None
             vram_total = None
@@ -891,7 +853,6 @@ class HardwareMonitor(QMainWindow):
 
             gpu_temp = None
             gpu_util = None
-            vram_util = None
             vram_used = None
             vram_total = None
             gpu_power = None
@@ -901,6 +862,15 @@ class HardwareMonitor(QMainWindow):
         # ------------------------------------------------------
         # Update GPU statistics
         # ------------------------------------------------------
+
+        if self.extra_temps:
+            readings, fresh = self.gpu_stream.poll(sample_timestamp)
+        else:
+            readings, fresh = (), False
+        for (stats, labels), value in zip(self.extra_temps, readings):
+            stats.add(value if fresh else None, sample_timestamp)
+            for label, number in zip(labels, (value, stats.minimum, stats.maximum, stats.average)):
+                label.setText("N/A" if number is None else f"{number:.1f} °C")
 
         self.gpu_temp_stats.add(
             gpu_temp,
@@ -914,11 +884,6 @@ class HardwareMonitor(QMainWindow):
 
         self.vram_used_stats.add(
             vram_used,
-            sample_timestamp
-        )
-
-        self.vram_util_stats.add(
-            vram_util,
             sample_timestamp
         )
 
@@ -1230,7 +1195,8 @@ class HardwareMonitor(QMainWindow):
         if vram_used is not None:
 
             self.vram_usage.setText(
-                f"{vram_used:.2f} GB"
+                f"{vram_used:.2f} GiB"
+                + (f" ({100 * vram_used / vram_total:.0f}%)" if vram_total else "")
             )
 
         else:
@@ -1242,11 +1208,11 @@ class HardwareMonitor(QMainWindow):
         if self.vram_used_stats.minimum is not None:
 
             self.vram_usage_min.setText(
-                f"{self.vram_used_stats.minimum:.2f} GB"
+                f"{self.vram_used_stats.minimum:.2f} GiB"
             )
 
             self.vram_usage_max.setText(
-                f"{self.vram_used_stats.maximum:.2f} GB"
+                f"{self.vram_used_stats.maximum:.2f} GiB"
             )
 
         else:
@@ -1257,53 +1223,12 @@ class HardwareMonitor(QMainWindow):
         if self.vram_used_stats.average is not None:
 
             self.vram_usage_mean.setText(
-                f"{self.vram_used_stats.average:.2f} GB"
+                f"{self.vram_used_stats.average:.2f} GiB"
             )
 
         else:
 
             self.vram_usage_mean.setText("N/A")
-
-        # ------------------------------------------------------
-        # VRAM Utilization
-        # ------------------------------------------------------
-
-        if vram_util is not None:
-
-            self.vram_utilization.setText(
-                f"{vram_util:.1f} %"
-            )
-
-        else:
-
-            self.vram_utilization.setText(
-                "N/A"
-            )
-
-        if self.vram_util_stats.minimum is not None:
-
-            self.vram_utilization_min.setText(
-                f"{self.vram_util_stats.minimum:.1f} %"
-            )
-
-            self.vram_utilization_max.setText(
-                f"{self.vram_util_stats.maximum:.1f} %"
-            )
-
-        else:
-
-            self.vram_utilization_min.setText("N/A")
-            self.vram_utilization_max.setText("N/A")
-
-        if self.vram_util_stats.average is not None:
-
-            self.vram_utilization_mean.setText(
-                f"{self.vram_util_stats.average:.1f} %"
-            )
-
-        else:
-
-            self.vram_utilization_mean.setText("N/A")
 
         # ------------------------------------------------------
         # GPU Power

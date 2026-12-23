@@ -1,283 +1,200 @@
 # Linux Hardware Monitor
 
-A lightweight, cross-vendor hardware monitoring application for Linux, built with Python and PySide6.
+Monitor CPU and GPU temperatures, utilization, clock speeds, power draw, and VRAM usage in one Linux desktop window. Built with Python and Qt (PySide6), Linux Hardware Monitor shows current, minimum, maximum, and mean readings side by side.
 
-Linux Hardware Monitor provides real-time system telemetry for CPU and GPU hardware, including temperatures, utilization, frequency, power, and memory/VRAM information where the hardware and Linux drivers expose those metrics.
+![Linux Hardware Monitor showing CPU and GPU readings, including GPU hotspot and VRAM temperatures](linux-hardware-monitor-screenshot.png)
 
-The project originally began as a personal Fedora KDE hardware-monitoring tool and has since evolved into a broader Linux application after testing on Fedora KDE and Arch Linux.
+> [!IMPORTANT]
+> **Administrative privileges and security**
+>
+> Run Linux Hardware Monitor as your normal desktop user. Downloading the project, adding the menu entry, and running the GUI require no administrator password. Your package manager may ask for authorization to install dependencies.
+>
+> CPU package power and NVIDIA hotspot and VRAM temperatures may require access to restricted hardware interfaces. **Optional advanced monitoring requires a one-time administrative setup** to install systemd services. Skip this step and the application will still work. Unavailable readings show as `N/A`.
+>
+> During setup, `sudo` handles authentication. Linux Hardware Monitor never reads, stores, or reuses your password. Normal launches require no password prompt or terminal window.
+>
+> The CPU reader drops root privileges after opening the energy counter. The optional NVIDIA helper runs as root while connected and reads physical memory through `/dev/mem`. Only enable it if you trust the helper and accept that access. You can enable CPU monitoring separately.
+
+[Installation](#installation) · [Advanced sensors](#advanced-sensors) · [Troubleshooting](#troubleshooting) · [Uninstallation](#uninstallation)
 
 ## Features
 
-### CPU Monitoring
+| Component | Available readings |
+| --- | --- |
+| CPU | Temperature, utilization, average frequency, package power |
+| GPU | Core temperature, utilization, power draw, GPU clock, memory clock |
+| GPU memory | VRAM usage and capacity |
+| Optional NVIDIA sensors | GPU hotspot and VRAM temperature |
 
-Linux Hardware Monitor currently provides:
+The GUI updates about once per second. CPU utilization needs two samples to establish a reading. Average CPU frequency combines the readable clocks of online logical CPUs.
 
-* CPU temperature
-* CPU utilization
-* CPU frequency
-* CPU power, where available
-* Current readings
-* Minimum readings
-* Maximum readings
-* Mean/average readings
-* Configurable statistics windows
+Choose a rolling window of **1, 5, 10, or 30 minutes**. The default is 5 minutes. Minimum, maximum, and mean use the available samples in that window. For example, after 35 minutes with a 30-minute window, the first 5 minutes have expired. Increasing the window cannot restore discarded samples.
 
-Statistics can be calculated over:
+## Installation
 
-* 1 minute
-* 5 minutes
-* 10 minutes
-* 30 minutes
-
-Telemetry is sampled approximately once per second.
-
-### GPU Monitoring
-
-The application is designed to support NVIDIA, AMD, and Intel graphics hardware.
-
-Depending on the GPU and available Linux driver interfaces, the application can monitor:
-
-* GPU temperature
-* GPU utilization
-* GPU clock/frequency
-* GPU power
-* VRAM usage
-* VRAM utilization
-* Memory clock
-* Current readings
-* Minimum readings
-* Maximum readings
-* Mean/average readings
-
-Not every metric is available on every GPU. When Linux or the installed driver does not expose a particular metric, the application reports it as unavailable rather than attempting to estimate the value.
-
-## Hardware Compatibility
-
-### NVIDIA GPUs
-
-NVIDIA GPU monitoring has been tested on physical NVIDIA hardware and is currently the most thoroughly verified GPU implementation.
-
-### AMD GPUs
-
-AMD GPU support has been implemented using Linux hardware interfaces, but additional physical-hardware testing is still needed to verify compatibility across different AMD GPU models and driver configurations.
-
-### Intel GPUs
-
-Intel GPU support is being developed using Linux hardware interfaces. Additional physical-hardware testing is required before Intel GPU support can be considered fully verified.
-
-### AMD CPUs
-
-AMD CPU monitoring is implemented and has been tested on physical AMD hardware.
-
-### Intel CPUs
-
-Intel CPU support requires additional verification on physical Intel hardware. The project does not currently claim complete Intel CPU compatibility.
-
-## Tested Platforms
-
-The application has been developed and tested primarily on:
-
-* Fedora KDE Linux
-* Arch Linux
-
-The goal is to remain compatible with Linux distributions that provide the required hardware interfaces, Python environment, PySide6/Qt libraries, and appropriate GPU drivers.
-
-Distribution-specific behavior may vary depending on the kernel, hardware, drivers, and available system interfaces.
-
-## Technology
-
-Linux Hardware Monitor is primarily developed using:
-
-* Python
-* PySide6 / Qt
-* Linux `/sys` hardware interfaces
-* Linux `hwmon`
-* Vendor-specific hardware interfaces where necessary
-* NVIDIA Management Library (NVML) for NVIDIA GPU telemetry
-
-The application is designed to use lightweight periodic telemetry collection rather than continuously consuming significant system resources.
-
-## Current Interface
-
-The current application provides an overview-oriented monitoring interface containing CPU and GPU telemetry and statistical information.
-
-The current interface includes:
-
-* CPU monitoring
-* GPU monitoring
-* Current, minimum, maximum, and mean readings
-* Configurable statistics intervals
-* Runtime information
-* A dark-mode-friendly interface
-* KDE application launching support
-
-Planned interface areas include:
-
-* **Overview** — primary hardware telemetry
-* **Graphs** — live and historical telemetry graphs
-* **Thermals** — temperature-focused visualization and utilization gauges
-* **System** — system and hardware information
-* **About** — application and version information
-
-Some of these areas are planned development features and are not yet part of the current release.
-
-## Recent Changes
-
-Recent development has focused on improving accuracy, usability, and repository organization.
-
-### Application Rename
-
-The project was renamed from **Fedora Hardware Monitor** to **Linux Hardware Monitor** as the project expanded beyond Fedora and was tested on additional Linux distributions.
-
-The application interface and project documentation now use the Linux Hardware Monitor name.
-
-### CPU Frequency Display Fix
-
-CPU frequency display handling was corrected so frequency values are consistently presented in GHz rather than incorrectly switching to MHz for normal CPU operating frequencies.
-
-Current, minimum, maximum, and mean CPU frequency values use the corrected display format.
-
-### Repository Cleanup
-
-The repository was cleaned up to better represent the actual source project.
-
-Changes include:
-
-* Added project documentation
-* Added a `.gitignore`
-* Removed tracked Python bytecode/cache files
-* Updated the repository documentation to reflect Linux rather than Fedora-specific development
-* Updated the GUI source with the corrected CPU frequency display
-
-### Application Launcher
-
-A KDE application launcher has been added during local development so the graphical monitor can be launched from the KDE application menu rather than requiring the user to manually locate and execute the Python GUI file.
-
-Portable installation and distribution packaging are still future development goals.
-
-## Project Status
-
-Linux Hardware Monitor is an actively developed personal software-development project.
-
-The current priority is improving the reliability, portability, documentation, and usability of the existing monitoring functionality before expanding the graphical interface.
-
-### Current development priorities
-
-* Additional Intel CPU testing
-* Additional AMD GPU testing
-* Additional Intel GPU testing
-* Hardware compatibility testing
-* Portable application launching and distribution
-* Copying current telemetry readings
-* Live and historical graphs
-* Thermal visualization
-* Utilization gauges
-* Additional GUI improvements
-
-Features listed as development priorities should not be considered completed unless they are present and verified in the current release.
-
-## Running the Application
-
-The project is currently distributed as source code.
-
-Clone the repository:
+Download and extract the repository or clone it with Git. Run the remaining commands from the project directory.
 
 ```bash
 git clone https://github.com/User-CDM-NTS/linux-hardware-monitor.git
 cd linux-hardware-monitor
 ```
 
-The graphical application can currently be launched with:
+### Fedora
+
+Install the Qt bindings.
+
+```bash
+sudo dnf install python3-pyside6
+```
+
+For NVIDIA telemetry, install the Python bindings and make sure your NVIDIA driver is working.
+
+```bash
+sudo dnf install python3-py3nvml
+```
+
+### Alternative Python virtual environment
+
+Create and activate a virtual environment.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Choose one dependency set.
+
+| Setup | Command |
+| --- | --- |
+| Standard | `python3 -m pip install -r requirements.txt` |
+| With NVIDIA telemetry | `python3 -m pip install -r requirements-nvidia.txt` |
+
+### Launch the application
+
+Run the GUI directly to check your readings.
 
 ```bash
 python3 hardware_monitor_gui.py
 ```
 
-The project also includes separate development/hardware-monitoring logic in `hardware_monitor_dev.py`.
+To add **Linux Hardware Monitor** to your desktop application menu, run the following as your normal user.
 
-A simpler installation and application-launch experience is planned for future development so ordinary users do not need to manually choose or execute Python files.
-
-The exact dependencies required may vary depending on the Linux distribution and installed hardware drivers.
-
-## Repository Structure
-
-The primary project components include:
-
-```text
-linux-hardware-monitor/
-├── hardware_monitor_dev.py
-├── hardware_monitor_gui.py
-├── README.md
-└── .gitignore
+```bash
+bash install.sh
 ```
 
-Generated Python files such as `__pycache__` directories and `.pyc` files are not part of the intended source distribution and are excluded from Git tracking.
+The launcher uses the current project directory and Python interpreter. Keep both in place. If you move the project or change Python environments, run the installer again. When replacing an existing entry, the installer prints its backup location.
 
-## Limitations
+## Advanced sensors
 
-Hardware monitoring on Linux depends heavily on the information exposed by the kernel, hardware drivers, and vendor interfaces.
+These optional services require systemd. Check for existing listeners before installing. If both are active and readings work, skip installation.
 
-As a result:
+```bash
+systemctl is-active lhm-cpu.socket lhm-gpu.socket
+```
 
-* Some telemetry may be unavailable on certain hardware.
-* GPU telemetry varies between vendors.
-* GPU memory temperature may not be exposed by some NVIDIA GPUs.
-* CPU power availability varies by processor and platform.
-* Different Linux distributions may expose hardware interfaces differently.
-* A feature implemented for a hardware vendor is not automatically considered fully verified until it has been tested on physical hardware.
+### Hardware requirements
 
-The project therefore reports unavailable metrics as `N/A` rather than presenting potentially inaccurate information.
+- **CPU package power** uses the package 0 energy counter at `/sys/class/powercap/intel-rapl:0/energy_uj`. The reader calculates watts from changes in energy over time and switches to the `nobody` account before sampling.
+- **NVIDIA hotspot and VRAM temperatures** require a compatible GPU and a separately installed [gputemps](https://github.com/ThomasBaruzier/gddr6-core-junction-vram-temps) executable with JSON support. The installer expects a regular file at `/usr/local/bin/gputemps`, owned by `root:root` with mode `0755`. The helper targets GPU 0.
+
+### Enable readings
+
+Review `advanced.sh`, the files in `systemd/`, and any third-party helper before granting administrative access. From your desktop account, choose the command for the sensors you want.
+
+| Sensors | One-time setup |
+| --- | --- |
+| CPU only | `sudo /usr/bin/bash advanced.sh cpu` |
+| NVIDIA only | `sudo /usr/bin/bash advanced.sh gpu` |
+| Both | `sudo /usr/bin/bash advanced.sh both` |
+
+Open the monitor and allow a few seconds for readings to appear.
+
+### How access works
+
+The installer configures Unix sockets under `/run` with mode `0600` for the account that invoked `sudo`. Any process running as that user can connect. Each connection starts a dedicated reader. Readers exit after disconnection, while the socket listeners remain enabled across reboots.
+
+The setup leaves hardware device permissions and sudoers rules unchanged.
+
+## Technical Overview
+
+The PySide6 interface refreshes once per second. The Python backend reads Linux system counters and hardware sensors, calculates CPU utilization from changes between samples, and uses NVIDIA Management Library (NVML) bindings when available.
+
+Two independent Unix domain sockets connect the desktop application to optional systemd readers. One calculates CPU package power from the change in energy over elapsed time. The other streams NVIDIA hotspot and VRAM temperatures as JSON. The GUI reads both streams without blocking the interface. If either stream stops, its readings expire and the client retries the connection.
+
+The rolling statistics use elapsed time to discard old samples. Missing readings are excluded from the calculations so a disconnected sensor does not introduce false zeroes.
+
+## Compatibility and testing
+
+All eight automated tests passed. The desktop application and advanced readings were tested on Fedora 45 KDE with an AMD Ryzen 9 5900XT and NVIDIA GeForce RTX 3080 10 GB. The release candidate reused the previously installed sensor services. Fresh installation and removal of the portable services still need verification.
+
+AMD and Intel GPU support is partial. Available sensors vary by hardware, driver, kernel, and firmware. The advanced readers currently target one CPU package and one NVIDIA GPU.
+
+Run the automated tests from the project directory.
+
+```bash
+python3 -m unittest -v test_sensors test_monitor
+```
+
+The tests cover rolling statistics, CPU calculations, socket streams, simulated hardware panels, and startup without NVIDIA bindings. They do not establish the physical accuracy of a sensor.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The menu entry fails to open | Run `python3 hardware_monitor_gui.py` from the project directory to see errors. Check the Python environment and rerun `bash install.sh` if paths changed. |
+| CPU power shows `N/A` | Check that the package energy counter exists and the CPU listener is active. |
+| NVIDIA readings are missing | Check the driver with `nvidia-smi` and confirm that the selected Python environment includes `py3nvml`. |
+| Only hotspot and VRAM temperature are missing | Check the GPU listener, helper installation, and hardware support. |
+
+Inspect recent service messages with the following command.
+
+```bash
+journalctl -b -u 'lhm-cpu@*.service' -u 'lhm-gpu@*.service' -n 40 --no-pager
+```
+
+To check shutdown, close all monitor windows, wait five seconds, and run the following command. With no other clients connected, no running readers should appear.
+
+```bash
+systemctl list-units --state=running 'lhm-*@*.service'
+```
+
+## Uninstallation
+
+Close the application. If you installed advanced monitoring, use the same account and installer version that installed the services.
+
+```bash
+sudo /usr/bin/bash advanced.sh remove
+```
+
+Removal checks installed files against the installer version and stops if they differ. It leaves the separately installed `gputemps` executable in place.
+
+Remove the application menu entry from the same checkout as your normal user.
+
+```bash
+bash install.sh remove
+```
 
 ## Why This Project Exists
 
-Linux Hardware Monitor was originally created for personal use while troubleshooting and monitoring a Linux desktop system.
+Linux Hardware Monitor originated from my transition from Windows to Linux. While using Windows, I relied on hardware monitoring utilities such as HWiNFO and HWMonitor to track component temperatures, power consumption, utilization, and other system metrics.
 
-After the application was tested on another Linux distribution, the project was expanded from a Fedora-specific tool into a broader Linux hardware-monitoring project.
+After experiencing persistent driver issues that remained unresolved even after an in-place Windows reinstallation, I decided to transition entirely to Linux.
 
-The goal is to provide a simple, lightweight graphical application that brings commonly requested hardware telemetry together in one interface without unnecessarily consuming system resources.
+Following the transition, I explored several hardware monitoring solutions but was unable to find one that fully met my preferences for functionality, presentation, and ease of use.
 
-## Development Philosophy
+This led me to develop Linux Hardware Monitor, initially focusing on real-time CPU and GPU temperature monitoring. The project has since evolved into a more comprehensive hardware monitoring utility, designed to provide essential system metrics through a clean, straightforward interface.
 
-The project prioritizes:
+The goal is to provide Linux users with an accessible, reliable, and informative hardware monitoring experience while expanding compatibility across different hardware manufacturers and Linux distributions.
 
-* Accurate telemetry over estimated values
-* Cross-vendor compatibility
-* Lightweight resource usage
-* Simple presentation
-* Clear indication when hardware information is unavailable
-* Testing on real hardware
-* Incremental development
-* Accurate documentation of verified functionality
+## Third-party acknowledgments
+
+The desktop interface uses PySide6. Standard NVIDIA telemetry uses py3nvml. The optional [gputemps utility](https://github.com/ThomasBaruzier/gddr6-core-junction-vram-temps) provides hotspot and VRAM temperature readings. The version tested carries the Apache License 2.0. This repository does not bundle its source or executable.
 
 ## Contributing
 
-Bug reports, hardware compatibility information, suggestions, and other feedback are welcome.
-
-If you test Linux Hardware Monitor on hardware or a Linux distribution that has not been tested by the project, useful information includes:
-
-* CPU model
-* GPU model
-* Linux distribution
-* Kernel version
-* GPU driver
-* Working telemetry
-* Missing telemetry
-* Incorrect readings
-
-This information can help improve cross-hardware compatibility.
-
-## License
-
-License information will be added as the project moves toward a formal public release.
+Hardware compatibility reports and bug reports are welcome. Include your Linux distribution, kernel, CPU, GPU, driver version, and the readings affected. Remove personal information from logs and screenshots before posting.
 
 ## Author
 
-**User-CDM-NTS**
-
-GitHub:
-
-https://github.com/User-CDM-NTS
-
----
-
-Linux Hardware Monitor is a personal software-development project created to explore Linux hardware interfaces, system telemetry, Python application development, graphical application development, and cross-vendor hardware compatibility.
+[User-CDM-NTS](https://github.com/User-CDM-NTS)

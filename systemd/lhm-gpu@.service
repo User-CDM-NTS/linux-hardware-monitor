@@ -1,0 +1,16 @@
+[Unit]
+Description=Linux Hardware Monitor gpu stream
+PartOf=lhm-gpu.socket
+[Service]
+StandardInput=socket
+StandardOutput=inherit
+StandardError=journal
+IgnoreSIGPIPE=no
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+TimeoutStopSec=3
+ExecStart=/usr/local/bin/gputemps --device 0 --json --refresh-ms 1000

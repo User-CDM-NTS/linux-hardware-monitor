@@ -1,0 +1,11 @@
+[Unit]
+Description=Linux Hardware Monitor gpu readings
+[Socket]
+ListenStream=/run/lhm-gpu.sock
+Accept=yes
+SocketMode=0600
+SocketUser=@UID@
+MaxConnections=3
+RemoveOnStop=yes
+[Install]
+WantedBy=sockets.target

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 
-from py3nvml import py3nvml as nvml
+try:
+    from py3nvml import py3nvml as nvml
+except (ImportError, OSError):
+    nvml = None
 import glob
 import csv
 import os
@@ -89,6 +92,7 @@ class Statistics:
     def add(self, value, timestamp=None):
 
         if value is None:
+            self._trim(timestamp)
             return
 
         if timestamp is None:
@@ -237,178 +241,73 @@ def get_cpu_temperature():
     return None
 
 
-def get_cpu_utilization():
-
-    stat = read_file("/proc/stat")
-
-    if not stat:
-        return None
-
-    first_line = stat.splitlines()[0]
-
-    values = first_line.split()
-
-    if len(values) < 5:
-        return None
-
-    try:
-        user = int(values[1])
-        nice = int(values[2])
-        system = int(values[3])
-        idle = int(values[4])
-
-        total = user + nice + system + idle
-
-        if total == 0:
-            return None
-
-        return ((total - idle) / total) * 100.0
-
-    except ValueError:
-        return None
-
-
 _previous_cpu = None
 
 
 def get_cpu_utilization_delta():
-
+    """Aggregate busy time between samples, excluding idle and iowait."""
     global _previous_cpu
-
     stat = read_file("/proc/stat")
-
-    if not stat:
+    fields = stat.splitlines()[0].split() if stat else []
+    if len(fields) < 5 or fields[0] != "cpu":
+        _previous_cpu = None
         return None
-
-    first_line = stat.splitlines()[0]
-    values = first_line.split()
-
-    if len(values) < 5:
-        return None
-
     try:
-
-        user = int(values[1])
-        nice = int(values[2])
-        system = int(values[3])
-        idle = int(values[4])
-
-        total = user + nice + system + idle
-
-        current = (total, idle)
-
-        if _previous_cpu is None:
-            _previous_cpu = current
-            return None
-
-        previous_total, previous_idle = _previous_cpu
-
-        total_delta = total - previous_total
-        idle_delta = idle - previous_idle
-
-        _previous_cpu = current
-
-        if total_delta <= 0:
-            return None
-
-        return (
-            (total_delta - idle_delta)
-            / total_delta
-        ) * 100.0
-
+        # Guest times are already included in user and nice.
+        counters = list(map(int, fields[1:9]))
     except ValueError:
+        _previous_cpu = None
         return None
+    previous, _previous_cpu = _previous_cpu, counters
+    if previous is None or len(previous) != len(counters):
+        return None
+    delta = [a - b for a, b in zip(counters, previous)]
+    if min(delta) < 0 or not sum(delta):
+        return None
+    return 100 * (sum(delta) - sum(delta[3:5])) / sum(delta)
+
+
+get_cpu_utilization = get_cpu_utilization_delta
 
 
 def get_cpu_frequency():
+    """Mean reported GHz across readable online logical CPUs."""
+    samples = []
+    for cpu in glob.glob("/sys/devices/system/cpu/cpu[0-9]*"):
+        if read_file(os.path.join(cpu, "online")) == "0":
+            continue
+        value = read_file(os.path.join(cpu, "cpufreq/scaling_cur_freq"))
+        if value and value.isdecimal() and int(value) > 0:
+            samples.append(int(value))
+    return mean(samples) / 1_000_000 if samples else None
 
-    value = read_file(
-        "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"
-    )
-
-    if value is not None:
-
-        try:
-            return float(value) / 1_000_000.0
-
-        except ValueError:
-            pass
-
-    return None
-
-
-# ==============================================================
-# CPU POWER
-# ==============================================================
 
 CPU_ENERGY_FILE = "/sys/class/powercap/intel-rapl:0/energy_uj"
-
-_cpu_power_last_energy = None
-_cpu_power_last_time = None
+_previous_energy = None
+power_status = "Waiting"
 
 
 def get_cpu_power():
-
-    global _cpu_power_last_energy
-    global _cpu_power_last_time
-
+    global _previous_energy, power_status
     try:
-
-        with open(CPU_ENERGY_FILE, "r") as f:
-            energy_uj = int(f.read().strip())
-
-        current_time = time.monotonic()
-
-        # First reading establishes our baseline.
-        if _cpu_power_last_energy is None:
-
-            _cpu_power_last_energy = energy_uj
-            _cpu_power_last_time = current_time
-
-            return None
-
-        energy_delta = (
-            energy_uj
-            - _cpu_power_last_energy
-        )
-
-        time_delta = (
-            current_time
-            - _cpu_power_last_time
-        )
-
-        # Save current reading for the next calculation.
-        _cpu_power_last_energy = energy_uj
-        _cpu_power_last_time = current_time
-
-        if time_delta <= 0:
-            return None
-
-        # Energy is in microjoules.
-        # Power = energy / time.
-        #
-        # 1 microjoule / second = 1 microwatt
-        # Therefore divide by 1,000,000 for watts.
-
-        power_w = (
-            energy_delta
-            / time_delta
-            / 1_000_000.0
-        )
-
-        # Protect against an invalid counter reading.
-        if power_w < 0:
-            return None
-
-        return power_w
-
-    except (
-        OSError,
-        ValueError,
-        TypeError
-    ):
-
+        with open(CPU_ENERGY_FILE) as counter:
+            energy = int(counter.read())
+    except PermissionError:
+        power_status = "Restricted"
+        _previous_energy = None
         return None
+    except (OSError, ValueError):
+        power_status = "N/A"
+        _previous_energy = None
+        return None
+    now = time.monotonic()
+    previous, _previous_energy = _previous_energy, (energy, now)
+    power_status = "Waiting"
+    if previous is None or now <= previous[1] or energy < previous[0]:
+        return None
+    power_status = "Available"
+    return (energy - previous[0]) / 1_000_000 / (now - previous[1])
+
 
 # ==============================================================
 # GPU IDENTIFICATION
@@ -1042,70 +941,23 @@ def get_intel_gpu_power():
 
     return None
 
-    # ----------------------------------------------------------
-    # NVIDIA
-    # ----------------------------------------------------------
 
-    if vendor == GPU_VENDOR_NVIDIA and gpu is not None:
-
-        try:
-
-            memory = nvml.nvmlDeviceGetMemoryInfo(gpu)
-
-            return memory.total / (1024 ** 3)
-
-        except Exception:
-            pass
-
-    # ----------------------------------------------------------
-    # AMD
-    # ----------------------------------------------------------
-
-    if vendor == GPU_VENDOR_AMD:
-
-        pci_info = get_gpu_pci_info()
-
-        if pci_info is not None:
-
-            path = os.path.join(
-                pci_info["path"],
-                "mem_info_vram_total"
-            )
-
-            value = read_file(path)
-
-            if value is not None:
-
-                try:
-                    return float(value) / (1024 ** 3)
-                except ValueError:
-                    pass
-
-    # ----------------------------------------------------------
-    # Intel
-    # ----------------------------------------------------------
-
-    if vendor == GPU_VENDOR_INTEL:
-
-        pci_info = get_gpu_pci_info()
-
-        if pci_info is not None:
-
-            path = os.path.join(
-                pci_info["path"],
-                "mem_info_vram_total"
-            )
-
-            value = read_file(path)
-
-            if value is not None:
-
-                try:
-                    return float(value) / (1024 ** 3)
-                except ValueError:
-                    pass
-
+def get_gpu_hwmon_path():
+    device = get_gpu_pci_info()
+    if device:
+        paths = glob.glob(os.path.join(device["path"], "hwmon/hwmon*"))
+        return next(iter(paths), None)
     return None
+
+
+def get_intel_vram_capacity():
+    device = get_gpu_pci_info()
+    if device:
+        size = read_file(os.path.join(device["path"], "mem_info_vram_total"))
+        if size and size.isdecimal() and int(size):
+            return int(size) / (1024 ** 3)
+    return None
+
 
 # ==============================================================
 # NVIDIA GPU INFORMATION
@@ -1401,7 +1253,7 @@ def display_live(
 
     print(
         make_table_row(
-            "Frequency",
+            "Avg frequency",
             format_value(cpu_freq, " GHz", 2),
             format_value(cpu_freq_stats.minimum, " GHz", 2),
             format_value(cpu_freq_stats.maximum, " GHz", 2)
@@ -1484,7 +1336,7 @@ def display_live(
 
     print(
         make_table_row(
-            "VRAM Utilization",
+            "Memory activity",
             format_value(vram_util, "%", 0),
             format_value(vram_util_stats.minimum, "%", 0),
             format_value(vram_util_stats.maximum, "%", 0)
@@ -1554,6 +1406,8 @@ def main():
 
     global running
 
+    if nvml is None:
+        raise SystemExit("The legacy console mode requires py3nvml. Use hardware_monitor_gui.py for the desktop monitor.")
     nvml.nvmlInit()
 
     try:
@@ -1879,7 +1733,7 @@ def main():
         )
 
         print(
-            f"VRAM Util.  : Current {format_value(vram_util_stats.current, '%', 1)} "
+            f"Memory busy : Current {format_value(vram_util_stats.current, '%', 1)} "
             f"| Min {format_value(vram_util_stats.minimum, '%', 1)} "
             f"| Max {format_value(vram_util_stats.maximum, '%', 1)} "
             f"| Mean {format_value(vram_util_stats.average, '%', 1)}"
